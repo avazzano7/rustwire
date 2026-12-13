@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rustwire</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #07080c; }
+      canvas { display: block; }
+      #hud {
+        position: fixed; left: 16px; bottom: 14px; color: #c8a46a;
+        font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
+        letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75;
+        pointer-events: none; text-shadow: 0 0 8px rgba(255,140,40,0.5);
+      }
+      #title {
+        position: fixed; left: 16px; top: 12px; color: #ff8a3d;
+        font: 700 18px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.3em;
+        text-shadow: 0 0 12px rgba(255,120,30,0.7); pointer-events: none;
+      }
+      #title span { color: #35e0ff; text-shadow: 0 0 12px rgba(40,220,255,0.8); }
+    </style>
+  </head>
+  <body>
+    <div id="title">RUST<span>WIRE</span></div>
+    <div id="hud">WASD / Arrows &mdash; move</div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
