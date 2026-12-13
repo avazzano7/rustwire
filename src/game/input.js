@@ -6,7 +6,8 @@ export class Input {
   constructor() {
     this.keys = new Set();
     this.edge = new Set();
-    this.mouse = { x: 0, y: 0 }; // normalized device coords
+    this.look = { x: 0, y: 0 }; // accumulated mouse movement since last read
+    this.locked = false;
     window.addEventListener('keydown', (e) => {
       if (!e.repeat) this.edge.add(e.code);
       this.keys.add(e.code);
@@ -14,13 +15,24 @@ export class Input {
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());
-    window.addEventListener('pointermove', (e) => {
-      this.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-      this.mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    window.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement) {
+        this.look.x += e.movementX;
+        this.look.y += e.movementY;
+      }
+    });
+    document.addEventListener('pointerlockchange', () => {
+      this.locked = !!document.pointerLockElement;
+      const hint = document.getElementById('lockhint');
+      if (hint) hint.style.display = this.locked ? 'none' : 'block';
     });
     window.addEventListener('pointerdown', (e) => {
-      this.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-      this.mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      if (!document.pointerLockElement) {
+        // First click captures the mouse for looking around.
+        const canvas = document.querySelector('canvas');
+        if (canvas && canvas.requestPointerLock) canvas.requestPointerLock();
+        return;
+      }
       if (e.button === 0) this.edge.add('Mouse0');
       if (e.button === 2) this.edge.add('Mouse2');
     });
@@ -37,6 +49,14 @@ export class Input {
 
   endFrame() {
     this.edge.clear();
+  }
+
+  // Mouse movement since the last call.
+  takeLook() {
+    const l = { x: this.look.x, y: this.look.y };
+    this.look.x = 0;
+    this.look.y = 0;
+    return l;
   }
 
   // Returns {x, y} in -1..1 where +y is "up the screen" (away from camera).

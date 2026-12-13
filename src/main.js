@@ -8,7 +8,7 @@ import { Input } from './game/input.js';
 import { FX } from './game/fx.js';
 
 const scene = new THREE.Scene();
-const { camera, composer, renderer, setRatio, getRatio, maxRatio } = createRenderer(scene);
+const { camera, composer, renderer, setRatio, getRatio, maxRatio, setTime } = createRenderer(scene);
 const world = buildWorld(scene);
 const rain = createRain(scene);
 const steam = createSteam(scene, world.ventPositions);
@@ -16,20 +16,64 @@ const fx = new FX(scene);
 const input = new Input();
 const player = new Player(scene);
 player.position.set(0, 0, 18);
+player.facing = Math.PI;
 
-// Camera follows from an angled, slightly-behind position (Hades-style).
-const CAM_OFFSET = new THREE.Vector3(0, 13, 11);
-const camTarget = new THREE.Vector3();
+// ---- Over-the-shoulder camera ----
+// yaw: direction the camera looks (0 = +z). The street runs along z, so we start looking down -z.
+let camYaw = Math.PI;
+let camPitch = 0.2;
+const CAM = { dist: 4.6, height: 1.55, shoulder: 0.8, sens: 0.0024, turnRate: 2.4 };
+const camFocus = new THREE.Vector3(player.position.x, CAM.height, player.position.z);
 const shake = new THREE.Vector3();
-camera.position.copy(player.position).add(CAM_OFFSET);
+// Soft top/rim fill so the hero and enemies stay readable in the dark.
+const fill = new THREE.PointLight(0x9fb4e0, 10, 10, 1.5);
+scene.add(fill);
+const fwd = new THREE.Vector3();
+const right = new THREE.Vector3();
+const camDesired = new THREE.Vector3();
 
-// ---- Mouse aim: ray from camera to the ground plane ----
-const raycaster = new THREE.Raycaster();
-const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const aimPoint = new THREE.Vector3();
-function mouseAim() {
-  raycaster.setFromCamera(new THREE.Vector2(input.mouse.x, input.mouse.y), camera);
-  return raycaster.ray.intersectPlane(groundPlane, aimPoint) ? aimPoint : null;
+function updateCameraDirs() {
+  fwd.set(Math.sin(camYaw), 0, Math.cos(camYaw));
+  right.set(-fwd.z, 0, fwd.x);
+}
+updateCameraDirs();
+
+function placeCamera(dt, snap = false) {
+  const targetFocus = new THREE.Vector3(player.position.x, CAM.height, player.position.z).addScaledVector(right, CAM.shoulder);
+  camFocus.lerp(targetFocus, snap ? 1 : 1 - Math.exp(-dt * 16));
+  const cp = Math.cos(camPitch);
+  camDesired.set(
+    camFocus.x - fwd.x * CAM.dist * cp,
+    camFocus.y + Math.sin(camPitch) * CAM.dist,
+    camFocus.z - fwd.z * CAM.dist * cp
+  );
+  // Keep the camera inside the street canyon so it never clips into buildings.
+  camDesired.x = THREE.MathUtils.clamp(camDesired.x, -STREET.halfWidth + 0.5, STREET.halfWidth - 0.5);
+  camDesired.y = Math.max(camDesired.y, 0.5);
+  camDesired.z = THREE.MathUtils.clamp(camDesired.z, -STREET.halfLength - 6, STREET.halfLength + 6);
+  camera.position.copy(camDesired);
+  camera.lookAt(camFocus.x + fwd.x * 6, camFocus.y - 0.35 + Math.sin(-camPitch) * 0, camFocus.z + fwd.z * 6);
+}
+placeCamera(0, true);
+
+// Aim assist: snap punches to a nearby enemy roughly where you're looking.
+const aimTmp = new THREE.Vector3();
+function aimDirection() {
+  let best = null;
+  let bestScore = -1;
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    aimTmp.subVectors(e.position, player.position);
+    aimTmp.y = 0;
+    const d = aimTmp.length();
+    if (d > 4.2 || d < 0.01) continue;
+    aimTmp.divideScalar(d);
+    const dot = aimTmp.dot(fwd);
+    if (dot < 0.45) continue;
+    const score = dot - d * 0.05;
+    if (score > bestScore) { bestScore = score; best = aimTmp.clone(); }
+  }
+  return best || fwd.clone();
 }
 
 // ---- HUD ----
@@ -44,8 +88,9 @@ function showBanner(text, secs = 1.6) {
   bannerTimer = secs;
 }
 
-// ---- Waves (simple for now: a new wave spawns when the street is clear) ----
 const enemies = [];
+
+// ---- Waves (simple for now: a new wave spawns when the street is clear) ----
 let wave = 0;
 let scrap = 0;
 let nextWaveIn = 1.2;
@@ -83,11 +128,24 @@ function tick(realDt) {
     dt = 0;
   }
 
+  // Camera look: mouse (when captured) and Q/E.
+  const look = input.takeLook();
+  camYaw -= look.x * CAM.sens;
+  camPitch = THREE.MathUtils.clamp(camPitch + look.y * CAM.sens, -0.15, 0.85);
+  if (input.down('KeyQ')) camYaw += CAM.turnRate * realDt;
+  if (input.down('KeyE')) camYaw -= CAM.turnRate * realDt;
+  updateCameraDirs();
+
+  const axis = input.axis();
+  const wish = new THREE.Vector3()
+    .addScaledVector(fwd, axis.y)
+    .addScaledVector(right, axis.x);
+  const punchPressed = input.pressed('KeyJ', 'KeyK', 'Mouse0');
   const cmd = {
-    axis: input.axis(),
+    wish,
     dash: input.pressed('Space', 'ShiftLeft', 'ShiftRight', 'Mouse2'),
-    punch: input.pressed('KeyJ', 'KeyK', 'Mouse0'),
-    aim: input.pressed('Mouse0') ? mouseAim() : null,
+    punch: punchPressed,
+    aimDir: punchPressed ? aimDirection() : null,
   };
   input.endFrame();
 
@@ -122,6 +180,7 @@ function tick(realDt) {
       killsEl.textContent = 'Scrap 0';
       nextWaveIn = 2;
       player.reset(0, 18);
+      camYaw = Math.PI;
     }
 
     world.update(dt, t, player.position);
@@ -136,10 +195,10 @@ function tick(realDt) {
     if (bannerTimer <= 0) banner.style.opacity = 0;
   }
 
-  camTarget.copy(player.position).add(CAM_OFFSET);
-  camera.position.lerp(camTarget, 1 - Math.exp(-realDt * 6));
-  camera.lookAt(camera.position.x - CAM_OFFSET.x, 0.8, camera.position.z - CAM_OFFSET.z);
+  fill.position.set(player.position.x + right.x * 0.8 - fwd.x * 1.2, 3.4, player.position.z + right.z * 0.8 - fwd.z * 1.2);
+  placeCamera(realDt);
   camera.position.add(fx.shakeOffset(shake));
+  setTime(performance.now() / 1000);
 }
 
 // ---- Frame pacing: cap at 60fps (high-refresh monitors would otherwise run 120-240fps) ----

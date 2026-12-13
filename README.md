@@ -15,10 +15,12 @@ Then open the address Vite prints (usually http://localhost:5173).
 
 ## Controls
 
-- WASD / Arrow keys: move
-- Left click or J/K: steam-punch (click aims at the cursor; the 3rd hit in a chain is a heavier finisher)
-- F: toggle FPS / render-resolution readout
+- Click the game once to capture the mouse (Esc releases it)
+- WASD / arrows: move (relative to the camera)
+- Mouse (or Q/E): look around
+- Left click or J/K: steam-punch (aim-assisted toward a nearby enemy; the 3rd hit in a chain is a heavier finisher)
 - Space / Shift / Right click: dash (brief invulnerability, can cancel into a punch)
+- F: toggle FPS / render-resolution readout
 
 ## Deploy
 
@@ -26,5 +28,5 @@ Import the repo in Vercel. The defaults work: build command `npm run build`, out
 
 ## Status
 
-Prototype. Done so far: lit street scene, bloom, rain, steam, neon signs, moving gears, dash, steam-punch combo with hit-stop and screen shake, Cinderling enemy (chase, telegraph, lunge), respawning waves.
+Prototype. Art direction: dark, wet cyberpunk noir with an over-the-shoulder camera. Done so far: procedural PBR streets and facades, wet reflective asphalt, sodium street lamps with light shafts, film grade, articulated humanoid hero and Stoker enemies, dash, steam-punch combo with hit-stop and screen shake, respawning waves.
 Next: real run flow (death/restart), more enemy types, loot and parts.

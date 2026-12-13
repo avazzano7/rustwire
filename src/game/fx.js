@@ -195,7 +195,7 @@ export class FX {
       if (k >= 1) { r.m.visible = false; continue; }
       const e = 1 - (1 - k) * (1 - k);
       r.m.scale.setScalar(0.3 + e * r.size);
-      r.m.material.opacity = (1 - k) * 0.9;
+      r.m.material.opacity = (1 - k) * 0.5;
     }
   }
 }

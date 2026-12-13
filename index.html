@@ -29,6 +29,11 @@
         font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.12em;
         text-transform: uppercase; pointer-events: none; text-shadow: 0 0 8px rgba(255,140,40,0.5);
       }
+      #lockhint {
+        position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); color: #c8a46a;
+        font: 13px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.3em; pointer-events: none;
+        padding: 8px 14px; border: 1px solid #7a5a2c; background: rgba(8,8,10,0.6);
+      }
       #banner {
         position: fixed; left: 50%; top: 22%; transform: translateX(-50%); color: #35e0ff;
         font: 700 28px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.4em;
@@ -41,7 +46,8 @@
     <div id="hpwrap"><div id="hpbar"></div></div>
     <div id="stats"><div id="wave">Wave 1</div><div id="kills">Scrap 0</div></div>
     <div id="banner"></div>
-    <div id="hud">WASD move &nbsp;|&nbsp; Click / J punch (aim with mouse) &nbsp;|&nbsp; Space / Shift / Right-click dash</div>
+    <div id="hud">WASD move &nbsp;|&nbsp; Mouse look (Q/E turn) &nbsp;|&nbsp; Click / J punch &nbsp;|&nbsp; Space / Shift / Right-click dash &nbsp;|&nbsp; F fps</div>
+    <div id="lockhint">CLICK TO CAPTURE MOUSE</div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
