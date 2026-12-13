@@ -7,12 +7,14 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 // Sets up the WebGL renderer, camera, and the bloom post-processing chain.
 export function createRenderer(scene) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  const maxRatio = Math.min(window.devicePixelRatio, 1.5);
+  renderer.setPixelRatio(maxRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.9;
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   document.body.appendChild(renderer.domElement);
 
@@ -44,5 +46,15 @@ export function createRenderer(scene) {
   }
   window.addEventListener('resize', resize);
 
-  return { renderer, camera, composer, bloom };
+  // Adaptive resolution: if frames run slow, render fewer pixels.
+  let ratio = maxRatio;
+  function setRatio(r) {
+    ratio = Math.max(0.5, Math.min(maxRatio, r));
+    renderer.setPixelRatio(ratio);
+    composer.setPixelRatio(ratio);
+    resize();
+  }
+  composer.setPixelRatio(ratio);
+
+  return { renderer, camera, composer, bloom, setRatio, getRatio: () => ratio, maxRatio };
 }

@@ -19,6 +19,7 @@ export class FX {
     this.sLife = new Float32Array(N);
     this.sMax = new Float32Array(N).fill(1);
     this.sCursor = 0;
+    this.sAlive = 0;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.sPos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(this.sCol, 3));
@@ -83,6 +84,7 @@ export class FX {
       this.sBase.set([c.r * 1.6, c.g * 1.6, c.b * 1.6], k * 3);
       this.sLife[k] = this.sMax[k] = rnd(0.25, 0.6);
     }
+    this.sAlive = this.N;
   }
 
   // Directional spray (e.g. along a punch).
@@ -98,6 +100,7 @@ export class FX {
       this.sBase.set([c.r * 1.6, c.g * 1.6, c.b * 1.6], k * 3);
       this.sLife[k] = this.sMax[k] = rnd(0.2, 0.5);
     }
+    this.sAlive = this.N;
   }
 
   ring(pos, color, size = 3, dur = 0.3) {
@@ -133,12 +136,19 @@ export class FX {
     this.trauma = Math.max(0, this.trauma - realDt * 1.7);
     if (dt <= 0) return;
 
+    if (this.sAlive > 0) this.updateSparks(dt);
+    this.updateRest(dt);
+  }
+
+  updateSparks(dt) {
+    let alive = 0;
     for (let k = 0; k < this.N; k++) {
       const i = k * 3;
       if (this.sLife[k] <= 0) {
         this.sCol[i] = this.sCol[i + 1] = this.sCol[i + 2] = 0;
         continue;
       }
+      alive++;
       this.sLife[k] -= dt;
       this.sVel[i + 1] -= 16 * dt;
       this.sPos[i] += this.sVel[i] * dt;
@@ -153,9 +163,12 @@ export class FX {
       this.sCol[i + 1] = this.sBase[i + 1] * f;
       this.sCol[i + 2] = this.sBase[i + 2] * f;
     }
+    this.sAlive = alive;
     this.sparks.geometry.attributes.position.needsUpdate = true;
     this.sparks.geometry.attributes.color.needsUpdate = true;
+  }
 
+  updateRest(dt) {
     for (const s of this.shards) {
       if (!s.m.visible) continue;
       s.life -= dt;

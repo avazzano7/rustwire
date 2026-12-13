@@ -8,7 +8,7 @@ import { Input } from './game/input.js';
 import { FX } from './game/fx.js';
 
 const scene = new THREE.Scene();
-const { camera, composer } = createRenderer(scene);
+const { camera, composer, renderer, setRatio, getRatio, maxRatio } = createRenderer(scene);
 const world = buildWorld(scene);
 const rain = createRain(scene);
 const steam = createSteam(scene, world.ventPositions);
@@ -124,9 +124,9 @@ function tick(realDt) {
       player.reset(0, 18);
     }
 
-    world.update(dt, t);
+    world.update(dt, t, player.position);
     rain.update(dt, player.position);
-    steam.update(dt);
+    steam.update(dt, player.position);
   }
   fx.update(dt, realDt);
 
@@ -142,20 +142,56 @@ function tick(realDt) {
   camera.position.add(fx.shakeOffset(shake));
 }
 
-function frame() {
-  timer.update();
+// ---- Frame pacing: cap at 60fps (high-refresh monitors would otherwise run 120-240fps) ----
+const FRAME_MS = 1000 / 60;
+let lastRender = 0;
+let fpsFrames = 0;
+let fpsAcc = 0;
+let fps = 60;
+let slowSecs = 0;
+let fastSecs = 0;
+let showFps = false;
+const fpsEl = document.createElement('div');
+fpsEl.style.cssText = 'position:fixed;right:16px;bottom:14px;color:#35e0ff;font:12px ui-monospace,Consolas,monospace;pointer-events:none;display:none';
+document.body.appendChild(fpsEl);
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyF' && !e.repeat) {
+    showFps = !showFps;
+    fpsEl.style.display = showFps ? 'block' : 'none';
+  }
+});
+
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (ts - lastRender < FRAME_MS - 1.5) return;
+  const elapsed = ts - lastRender;
+  lastRender = ts;
+
+  timer.update(ts);
   tick(Math.min(timer.getDelta(), 0.05));
   composer.render();
-  requestAnimationFrame(frame);
+
+  // Measure FPS once per second and adapt render resolution.
+  fpsFrames++;
+  fpsAcc += elapsed;
+  if (fpsAcc >= 1000) {
+    fps = (fpsFrames * 1000) / fpsAcc;
+    fpsFrames = 0;
+    fpsAcc = 0;
+    if (fps < 50) { slowSecs++; fastSecs = 0; } else if (fps > 57) { fastSecs++; slowSecs = 0; } else { slowSecs = 0; fastSecs = 0; }
+    if (slowSecs >= 2 && getRatio() > 0.5) { setRatio(getRatio() - 0.25); slowSecs = 0; }
+    if (fastSecs >= 8 && getRatio() < maxRatio) { setRatio(getRatio() + 0.25); fastSecs = 0; }
+    if (showFps) fpsEl.textContent = `${fps.toFixed(0)} fps  |  res x${getRatio().toFixed(2)}`;
+  }
 }
 
 // Exposed for automated checks (headless tests).
 window.__rustwire = {
-  scene, camera, player, enemies, fx, input,
+  scene, camera, player, enemies, fx, input, renderer,
   spawnEnemy: (x, z) => { const e = new Enemy(scene, new THREE.Vector3(x, 0, z)); enemies.push(e); return e; },
   stepFrame: (dt = 1 / 60) => { tick(dt); composer.render(); },
   simFrame: (dt = 1 / 60) => tick(dt),
   state: () => ({ wave, scrap, hp: player.hp, enemies: enemies.length }),
 };
 
-frame();
+requestAnimationFrame(frame);

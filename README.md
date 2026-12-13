@@ -17,6 +17,7 @@ Then open the address Vite prints (usually http://localhost:5173).
 
 - WASD / Arrow keys: move
 - Left click or J/K: steam-punch (click aims at the cursor; the 3rd hit in a chain is a heavier finisher)
+- F: toggle FPS / render-resolution readout
 - Space / Shift / Right click: dash (brief invulnerability, can cancel into a punch)
 
 ## Deploy

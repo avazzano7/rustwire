@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { softDot, rng } from './textures.js';
 
 // Falling rain streaks that stay centered around a target position.
-export function createRain(scene, count = 2200) {
+export function createRain(scene, count = 1200) {
   const rand = rng(99);
   const area = { x: 34, z: 34, h: 30 };
   const pos = new Float32Array(count * 6);
@@ -45,7 +45,7 @@ export function createRain(scene, count = 2200) {
 }
 
 // Rising steam puffs at fixed vent positions.
-export function createSteam(scene, vents, perVent = 22) {
+export function createSteam(scene, vents, perVent = 10) {
   const tex = softDot();
   const rand = rng(5);
   const puffs = [];
@@ -56,11 +56,15 @@ export function createSteam(scene, vents, perVent = 22) {
       });
       const s = new THREE.Sprite(mat);
       scene.add(s);
-      puffs.push({ s, origin: v, age: rand() * 3, life: 2.4 + rand() * 1.4, drift: (rand() - 0.5) * 0.8, size: 1.1 + rand() * 0.9 });
+      puffs.push({ s, vent: v, origin: v, age: rand() * 3, life: 2.4 + rand() * 1.4, drift: (rand() - 0.5) * 0.8, size: 1.1 + rand() * 0.9 });
     }
   }
-  function update(dt) {
+  function update(dt, center) {
     for (const p of puffs) {
+      // Skip vents far from the player (invisible anyway, behind fog).
+      const far = Math.abs(p.vent.z - center.z) > 26;
+      p.s.visible = !far;
+      if (far) continue;
       p.age += dt;
       if (p.age > p.life) p.age -= p.life;
       const k = p.age / p.life;
@@ -71,7 +75,7 @@ export function createSteam(scene, vents, perVent = 22) {
       );
       const sc = p.size * (0.6 + k * 2.4);
       p.s.scale.set(sc, sc, 1);
-      p.s.material.opacity = Math.sin(k * Math.PI) * 0.07;
+      p.s.material.opacity = Math.sin(k * Math.PI) * 0.1;
     }
   }
   return { update };

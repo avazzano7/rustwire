@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { groundTexture, facadeTextures, signTexture, rng } from './textures.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { groundTexture, facadeTextures, signTexture, softDot, rng } from './textures.js';
 
 export const STREET = { halfWidth: 7, halfLength: 34 };
 
@@ -28,8 +29,37 @@ function gearGeometry(radius, teeth, depth) {
 export function buildWorld(scene) {
   const rand = rng(1337);
   const gears = [];
-  const flickers = [];
   const ventPositions = [];
+
+  // Static decoration is baked into a few merged meshes (far fewer draw calls).
+  const baked = { brass: [], dark: [], lampGlow: [], ventGlow: [] };
+  const bake = (kind, mesh) => {
+    mesh.updateMatrix();
+    baked[kind].push(mesh.geometry.clone().applyMatrix4(mesh.matrix));
+  };
+
+  // Lights: many "sources" exist, but only a few real lights are used,
+  // moved to whichever sources are nearest the player each frame.
+  const sources = [];
+  const glowTex = softDot();
+  const addSource = (x, y, z, color, intensity, glowSize) => {
+    const c = new THREE.Color(color);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, color: c, transparent: true, opacity: 0.55,
+      blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+    }));
+    glow.position.set(x, y, z);
+    glow.scale.setScalar(glowSize);
+    scene.add(glow);
+    sources.push({ pos: new THREE.Vector3(x, y, z), color: c, base: intensity, phase: rand() * 10 });
+  };
+  const POOL = 4;
+  const pool = [];
+  for (let i = 0; i < POOL; i++) {
+    const l = new THREE.PointLight(0xffffff, 0, 18, 1.8);
+    scene.add(l);
+    pool.push({ light: l, src: null, fade: 0 });
+  }
 
   scene.background = new THREE.Color(0x07080c);
   scene.fog = new THREE.FogExp2(0x0a0c14, 0.022);
@@ -39,8 +69,8 @@ export function buildWorld(scene) {
   const moon = new THREE.DirectionalLight(0x6f86c8, 0.7);
   moon.position.set(-14, 26, 10);
   moon.castShadow = true;
-  moon.shadow.mapSize.set(2048, 2048);
-  Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 70 });
+  moon.shadow.mapSize.set(1024, 1024);
+  Object.assign(moon.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 60 });
   moon.shadow.bias = -0.0004;
   scene.add(moon);
   scene.add(moon.target);
@@ -108,15 +138,14 @@ export function buildWorld(scene) {
       });
       const b = new THREE.Mesh(new THREE.BoxGeometry(d, h, w), mat);
       b.position.set(side * (STREET.halfWidth + 0.6 + d / 2), h / 2, z + w / 2);
-      b.castShadow = true;
-      b.receiveShadow = true;
+      b.receiveShadow = false;
       scene.add(b);
 
       // Rooftop chimney stack.
       if (rand() < 0.7) {
         const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 4 + rand() * 4, 12), darkMetal);
         stack.position.set(b.position.x, h + 2.5, b.position.z);
-        scene.add(stack);
+        bake('dark', stack);
       }
 
       // Vertical brass pipe run on the street-facing wall.
@@ -124,13 +153,12 @@ export function buildWorld(scene) {
       for (let k = 0; k < 2; k++) {
         const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, h, 10), pipeMat);
         pipe.position.set(pipeX, h / 2, z + 1 + k * (w - 2));
-        pipe.castShadow = true;
-        scene.add(pipe);
+        bake('brass', pipe);
         for (let j = 1; j < 5; j++) {
           const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 8, 16), pipeMat);
           ring.rotation.x = Math.PI / 2;
           ring.position.set(pipeX, (h / 5) * j, pipe.position.z);
-          scene.add(ring);
+          bake('brass', ring);
         }
       }
 
@@ -140,7 +168,6 @@ export function buildWorld(scene) {
         const gear = new THREE.Mesh(gearGeometry(r, 12, 0.5), pipeMat);
         gear.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
         gear.position.set(side * (STREET.halfWidth + 0.7), 5 + rand() * 7, z + w / 2);
-        gear.castShadow = true;
         scene.add(gear);
         gears.push({ mesh: gear, speed: (rand() < 0.5 ? -1 : 1) * (0.2 + rand() * 0.4), axis: 'z' });
       }
@@ -172,10 +199,7 @@ export function buildWorld(scene) {
     face.position.set(s.side * (STREET.halfWidth - 0.26), s.y, s.z);
     face.rotation.y = -s.side * Math.PI / 2;
     scene.add(face);
-    const light = new THREE.PointLight(new THREE.Color(s.c), 38, 18, 1.8);
-    light.position.set(s.side * (STREET.halfWidth - 1.5), s.y - 0.5, s.z);
-    scene.add(light);
-    flickers.push({ light, base: 38, phase: rand() * 10, mat });
+    addSource(s.side * (STREET.halfWidth - 1.5), s.y - 0.5, s.z, s.c, 38, 7);
   }
 
   // ---- Gas lamps along the curb ----
@@ -184,30 +208,25 @@ export function buildWorld(scene) {
     for (let z = -30; z <= 30; z += 12) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 4.2, 10), darkMetal);
       post.position.set(side * (STREET.halfWidth - 0.4), 2.1, z + (side > 0 ? 3 : 0));
-      post.castShadow = true;
-      scene.add(post);
+      bake('dark', post);
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), lampGlow);
       lamp.position.set(post.position.x, 4.4, post.position.z);
-      scene.add(lamp);
+      bake('lampGlow', lamp);
     }
   }
   for (const [x, z] of [[-6, -26], [6, -8], [-6, 12], [6, 28]]) {
-    const l = new THREE.PointLight(0xffa860, 26, 14, 1.8);
-    l.position.set(x, 4.2, z);
-    scene.add(l);
-    flickers.push({ light: l, base: 26, phase: rand() * 10, mat: null });
+    addSource(x, 4.2, z, 0xffa860, 26, 5);
   }
 
   // ---- Steam vents in the road ----
   for (const [x, z] of [[-3.5, -10], [4, 2], [-4.5, 14], [3, -22], [0, 24]]) {
     const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.12, 20), darkMetal);
     vent.position.set(x, 0.06, z);
-    vent.receiveShadow = true;
-    scene.add(vent);
+    bake('dark', vent);
     const grate = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: 0xff7a22, toneMapped: false }));
     grate.rotation.x = -Math.PI / 2;
     grate.position.set(x, 0.13, z);
-    scene.add(grate);
+    bake('ventGlow', grate);
     ventPositions.push(new THREE.Vector3(x, 0.2, z));
   }
 
@@ -216,15 +235,52 @@ export function buildWorld(scene) {
     const arch = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, STREET.halfWidth * 2 + 1.5, 12), pipeMat);
     arch.rotation.z = Math.PI / 2;
     arch.position.set(0, 21, z); // high enough to stay above the camera
-    arch.castShadow = true;
-    scene.add(arch);
+    bake('brass', arch);
   }
 
-  function update(dt, t) {
+  // Build merged meshes from everything baked above.
+  const bakedMats = {
+    brass: pipeMat,
+    dark: darkMetal,
+    lampGlow,
+    ventGlow: new THREE.MeshBasicMaterial({ color: 0xff7a22, toneMapped: false }),
+  };
+  for (const kind of Object.keys(baked)) {
+    if (!baked[kind].length) continue;
+    const merged = new THREE.Mesh(mergeGeometries(baked[kind]), bakedMats[kind]);
+    merged.frustumCulled = false;
+    scene.add(merged);
+  }
+
+  function update(dt, t, focus) {
     for (const g of gears) g.mesh.rotation.z += g.speed * dt;
-    for (const f of flickers) {
-      const n = 0.92 + 0.08 * Math.sin(t * 7 + f.phase) + 0.04 * Math.sin(t * 23 + f.phase * 3);
-      f.light.intensity = f.base * n;
+
+    // The shadow box is small and follows the player.
+    moon.target.position.set(focus.x, 0, focus.z);
+    moon.position.set(focus.x - 14, 26, focus.z + 10);
+
+    // Rank sources by distance to the player; the pool lights follow the closest.
+    const ranked = sources
+      .map((src) => ({ src, d: src.pos.distanceToSquared(focus) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, POOL);
+    const wanted = new Set(ranked.map((r) => r.src));
+    for (const slot of pool) {
+      if (slot.src && !wanted.has(slot.src)) slot.src = null;
+    }
+    for (const r of ranked) {
+      if (pool.some((slot) => slot.src === r.src)) continue;
+      const free = pool.find((slot) => !slot.src);
+      if (free) { free.src = r.src; free.fade = 0; }
+    }
+    for (const slot of pool) {
+      if (!slot.src) { slot.light.intensity = 0; continue; }
+      slot.fade = Math.min(1, slot.fade + dt * 3);
+      const src = slot.src;
+      const n = 0.92 + 0.08 * Math.sin(t * 7 + src.phase) + 0.04 * Math.sin(t * 23 + src.phase * 3);
+      slot.light.position.copy(src.pos);
+      slot.light.color.copy(src.color);
+      slot.light.intensity = src.base * n * slot.fade;
     }
   }
 
