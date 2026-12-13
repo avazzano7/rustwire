@@ -19,11 +19,29 @@
         text-shadow: 0 0 12px rgba(255,120,30,0.7); pointer-events: none;
       }
       #title span { color: #35e0ff; text-shadow: 0 0 12px rgba(40,220,255,0.8); }
+      #hpwrap {
+        position: fixed; left: 16px; top: 44px; width: 240px; height: 12px;
+        border: 1px solid #7a5a2c; background: rgba(10,8,6,0.7); pointer-events: none;
+      }
+      #hpbar { height: 100%; width: 100%; background: linear-gradient(90deg,#ff3d8b,#ff8a3d); box-shadow: 0 0 10px rgba(255,100,60,0.7); transition: width 0.12s; }
+      #stats {
+        position: fixed; right: 16px; top: 12px; color: #c8a46a; text-align: right;
+        font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.12em;
+        text-transform: uppercase; pointer-events: none; text-shadow: 0 0 8px rgba(255,140,40,0.5);
+      }
+      #banner {
+        position: fixed; left: 50%; top: 22%; transform: translateX(-50%); color: #35e0ff;
+        font: 700 28px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.4em;
+        text-shadow: 0 0 16px rgba(40,220,255,0.9); pointer-events: none; opacity: 0; transition: opacity 0.4s;
+      }
     </style>
   </head>
   <body>
     <div id="title">RUST<span>WIRE</span></div>
-    <div id="hud">WASD / Arrows &mdash; move</div>
+    <div id="hpwrap"><div id="hpbar"></div></div>
+    <div id="stats"><div id="wave">Wave 1</div><div id="kills">Scrap 0</div></div>
+    <div id="banner"></div>
+    <div id="hud">WASD move &nbsp;|&nbsp; Click / J punch (aim with mouse) &nbsp;|&nbsp; Space / Shift / Right-click dash</div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

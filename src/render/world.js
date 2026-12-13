@@ -160,7 +160,7 @@ export function buildWorld(scene) {
   for (const s of signs) {
     const tex = signTexture(s.t, s.c);
     const mat = new THREE.MeshStandardMaterial({
-      map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 1.8, roughness: 0.5,
+      map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.5,
     });
     const panel = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.2, 5.2), mat);
     // Texture is on the +x/-x faces; rotate so text reads from the street.
@@ -172,10 +172,10 @@ export function buildWorld(scene) {
     face.position.set(s.side * (STREET.halfWidth - 0.26), s.y, s.z);
     face.rotation.y = -s.side * Math.PI / 2;
     scene.add(face);
-    const light = new THREE.PointLight(new THREE.Color(s.c), 55, 20, 1.6);
+    const light = new THREE.PointLight(new THREE.Color(s.c), 38, 18, 1.8);
     light.position.set(s.side * (STREET.halfWidth - 1.5), s.y - 0.5, s.z);
     scene.add(light);
-    flickers.push({ light, base: 55, phase: rand() * 10, mat });
+    flickers.push({ light, base: 38, phase: rand() * 10, mat });
   }
 
   // ---- Gas lamps along the curb ----
@@ -192,10 +192,10 @@ export function buildWorld(scene) {
     }
   }
   for (const [x, z] of [[-6, -26], [6, -8], [-6, 12], [6, 28]]) {
-    const l = new THREE.PointLight(0xffa860, 38, 16, 1.7);
+    const l = new THREE.PointLight(0xffa860, 26, 14, 1.8);
     l.position.set(x, 4.2, z);
     scene.add(l);
-    flickers.push({ light: l, base: 38, phase: rand() * 10, mat: null });
+    flickers.push({ light: l, base: 26, phase: rand() * 10, mat: null });
   }
 
   // ---- Steam vents in the road ----
@@ -215,7 +215,7 @@ export function buildWorld(scene) {
   for (const z of [-18, 0, 18]) {
     const arch = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, STREET.halfWidth * 2 + 1.5, 12), pipeMat);
     arch.rotation.z = Math.PI / 2;
-    arch.position.set(0, 9.5, z);
+    arch.position.set(0, 21, z); // high enough to stay above the camera
     arch.castShadow = true;
     scene.add(arch);
   }
